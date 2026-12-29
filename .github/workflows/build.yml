@@ -1,0 +1,61 @@
+name: Build firmware and release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/firmware/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Install ESP32 core and Adafruit libraries
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install esp32:esp32@3.2.1
+          arduino-cli lib install "Adafruit GFX Library@1.13.0" "Adafruit ST7735 and ST7789 Library@1.12.0" "Adafruit BusIO@1.17.4"
+      - name: Verify firmware builds from source
+        run: python3 scripts/build.py
+      - name: Package Windows one-click archive
+        run: |
+          mkdir -p release/firmware release/工具下载 release/界面图 release/源码
+          cp firmware/planetarium-merged-16MB.bin release/
+          cp "firmware/一键烧录.bat" release/
+          cp "firmware/先看我.txt" release/
+          cp docs/firmware/*.bin release/firmware/
+          sha256sum firmware/planetarium-merged-16MB.bin | sed 's#  firmware/#  #' > release/firmware/SHA256SUMS.txt
+          cat docs/firmware/SHA256SUMS.txt >> release/firmware/SHA256SUMS.txt
+          cp "extras/烧录地址与设置.txt" release/firmware/
+          cp extras/工具下载/* release/工具下载/
+          cp -r docs/images/. release/界面图/
+          sed 's#src="界面图/#src="界面图/#g' "docs/星球-从买到玩.html" > "release/星球-从买到玩.html"
+          cp Planetarium/* scripts/gen_textures.py release/源码/ 2>/dev/null || true
+          curl -fsSL https://github.com/espressif/esptool/releases/download/v5.3.0/esptool-v5.3.0-windows-amd64.zip -o esptool.zip
+          unzip -oq esptool.zip -d esptool_tmp
+          find esptool_tmp -name "esptool.exe" -exec cp {} release/esptool.exe \;
+          mkdir -p pkg
+          cp -r release "pkg/星球-一键包"
+          (cd pkg && zip -q -r ../planetarium-firmware.zip "星球-一键包")
+          ls -la planetarium-firmware.zip
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.0
+          name: 星球 Planetarium V2.0
+          body: |
+            V2.0 修复实拍反馈的三件事：字倒（棱镜为水平镜像，默认 flip=1）、
+            星球彩虹油膜色（低频大色块 / 窄色相 / 不过曝纹理）、缺少立体感
+            （强朗伯明暗 + 临边昏暗 + 镜面太阳反光 + 40 级亮度）。
+
+            一键包内含《星球-从买到玩.html》完整图文指引（含游戏界面图）、
+            界面图/、GBK 一键烧录 bat + esptool + 16MB 合并镜像、四段固件、
+            工具下载/ 与 源码/。解压到任意中文/空格路径都能一键烧录。
+          files: |
+            planetarium-firmware.zip
+            firmware/planetarium-merged-16MB.bin

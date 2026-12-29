@@ -1,0 +1,17 @@
+星球 · 星图指挥台  四段固件烧录说明
+================================
+芯片：ESP32-S3 / Flash 16MB / SPI MODE DIO / SPI SPEED 80MHz
+工具：Flash Download Tool 3.9.11（工具下载/ 里有官方与镜像地址）
+模式：Develop（不是 Factory）
+
+地址        文件
+0x0         bootloader.bin
+0x8000      partitions.bin
+0xe000      boot_app0.bin
+0x10000     planetarium.bin
+
+四行全部勾选，波特率可用 460800，COM 口按设备管理器里的填。
+也可以只勾第一行、文件换成上一级目录的 planetarium-merged-16MB.bin（地址 0x0），
+与一键烧录.bat 完全等价，二选一即可，不要两种都烧。
+
+SHA256SUMS.txt 可核对固件完整性。

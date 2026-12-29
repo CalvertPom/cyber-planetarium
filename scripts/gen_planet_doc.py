@@ -1,0 +1,239 @@
+# -*- coding: utf-8 -*-
+"""生成《星球：从买到玩》图文说明（离线 HTML，图片走相对路径 界面图/）。"""
+import os
+
+OUTS = [r"E:\单片机项目\星球\星球-从买到玩.html",
+        r"E:\单片机项目\星球\星球-一键包\星球-从买到玩.html"]
+
+CSS = """
+body{max-width:980px;margin:36px auto;padding:0 22px 60px;color:#1f2937;background:#fff;font:16px/1.85 system-ui,-apple-system,"Microsoft YaHei","PingFang SC",sans-serif}
+h1{font-size:31px;line-height:1.35;margin-bottom:6px;color:#0f2438}
+h2{margin-top:38px;border-top:1px solid #dbe4ec;padding-top:20px;font-size:22px;color:#0f2438}
+h3{margin-top:26px;font-size:17.5px;color:#163a5a}
+h4{font-size:15.5px;margin:18px 0 8px;color:#163a5a}
+p{margin:12px 0}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:14.5px}
+th,td{border:1px solid #c3d1dd;padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#e8f1f7;color:#12314d}
+tr:nth-child(even) td{background:#fafcfe}
+code,pre{background:#f1f5f9;font-family:"DejaVu Sans Mono",Consolas,"Courier New",monospace}
+code{padding:2px 5px;border-radius:3px;font-size:13.5px}
+pre{padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;border:1px solid #dbe4ec}
+.note{background:#f1f8fc;border-left:4px solid #1f7a9c;padding:12px 18px;margin:16px 0;border-radius:0 8px 8px 0}
+.warn{background:#fff7ec;border-left:4px solid #d98b2b;padding:12px 18px;margin:16px 0;border-radius:0 8px 8px 0}
+.danger{background:#fff1ee;border-left:4px solid #d95330;padding:12px 18px;margin:16px 0;border-radius:0 8px 8px 0}
+.good{background:#f0fbf5;border-left:4px solid #1f9d68;padding:12px 18px;margin:16px 0;border-radius:0 8px 8px 0}
+li{margin:7px 0}
+a{color:#154886}
+figure{margin:18px 0 8px;text-align:center}
+figure img{max-width:100%;border-radius:12px;border:1px solid #d7dde5;box-shadow:0 6px 24px rgba(15,35,60,.12);background:#f4f8fb}
+figcaption{font-size:13.5px;color:#5c6675;margin-top:8px;line-height:1.65;text-align:left}
+.shots{display:flex;gap:16px;align-items:flex-start;margin:16px 0}
+.shots figure{flex:1;margin:0}
+.toc{background:#f7fafc;border:1px solid #dbe4ec;border-radius:10px;padding:12px 18px;margin:18px 0;font-size:14.5px}
+.toc a{margin-right:14px;white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12.5px;font-weight:700;margin-right:6px;vertical-align:1px}
+.tag.a{background:#e3f4ec;color:#146c43}.tag.b{background:#e8f0fb;color:#1d4f91}
+@media(max-width:720px){.shots{flex-direction:column}}
+@media print{body{margin:0;max-width:none;font-size:12.5px}h2{break-after:avoid}table,.note,.warn,.danger,.good,figure{break-inside:avoid}a{color:inherit}.toc{display:none}}
+"""
+
+BODY = r"""
+<h1>星球 · 分棱镜星图观测台：从买到玩</h1>
+<p>版本：V2.0 · 适用于 <b>ESP32-S3 N16R8（16MB Flash + 8MB PSRAM）+ 1.54 英寸 ST7789 240×240 SPI 屏</b>，
+透过<b>分棱镜</b>观察。屏幕<b>纯黑背景在棱镜里就是透明</b>，所以画面里只有一颗会自然自转的<b>立体 3D 星球</b>，
+<b>星球名字居中显示在球体正下方</b>。球面按太空实拍的观感渲染：强朗伯明暗 + 临边昏暗 + 镜面太阳反光、迎光侧大气辉光与球外薄光晕、夜面近黑（地球夜面还有稀疏城市灯光）、土星环前后遮挡与卡西尼缝。
+手机连热点可切换四颗星球、放大缩小、开关自转，并按棱镜装法选择<b>成像翻转</b>。
+本指引与全部图片都在本地，双击即可离线阅读。</p>
+
+<div class="note">
+<b>关于分棱镜成像（本次修复重点）：</b>一次反射式分棱镜做的是<b>左右（水平）镜像</b>，
+既不是 180° 旋转、也不是上下镜像。180° 旋转等于「水平镜像 + 垂直镜像」两次镜像，而一次反射只能做其中一次。
+上一版误判成上下镜像、按<b>垂直镜像</b>补偿，两次镜像叠加正好等于 180°（H∘V = 180°），
+于是实拍里名字跑到球<b>上方</b>、字整个<b>倒过来</b>。
+本版板子在推屏前只做<b>整帧水平镜像补偿</b>（默认 <code>flip=1</code>）：LCD 上字左右相反但上下正常、名字仍在下方，
+透过棱镜看到的就是<b>字正、名字在星球正下方</b>。若你的棱镜装法不同（比如确实是上下镜像），
+在手机网页「PRISM IMAGING / 分棱镜成像」里换成 <b>不翻转 / 180° 翻转 / 垂直镜像</b> 即可。
+手机网页 canvas 显示的是「棱镜成像后」的画面，方便对照。
+</div>
+
+<div class="note">
+<b>关于星球颜色与立体感（本次修复重点）：</b>实拍里的彩虹油膜色主要是分光板<b>色散</b>把白色/高亮像素拆成 RGB 造成的，
+但固件侧也能大幅减轻：v2 纹理改成<b>低频大色块、窄色相、通道上限 205 不过曝</b>，
+云 / 冰盖 / 极冠 / 大白斑全部换成低饱和浅色，不再出现纯白；球面光照加强<b>朗伯明暗 + 临边昏暗 + 镜面太阳反光</b>，
+亮度级从 24 提到 40 消除同心色带。所以地球是蓝色弹珠、火星锈红、土星暖米黄、月球冷灰，
+看起来是<b>从太空看下去的一颗立体球</b>，而不是一张平面贴图。详见第 8、9 节。
+</div>
+
+<div class="note">
+<b>两条烧录路线，任选一条，效果完全一样：</b><br>
+<span class="tag a">路线 A</span> <b>双击 一键烧录.bat</b>：最省事，包内自带 esptool.exe 和合并镜像，不用装任何东西，约 1 分钟。<br>
+<span class="tag b">路线 B</span> <b>用乐鑫官方 Flash Download Tool 3.9.11 普通烧录</b>：想用官方图形工具时用，见 <a href="#flash">第 5 节</a>。<br>
+<b>两条路线用的是同一份固件</b>，不用两个都烧。
+</div>
+
+<div class="danger">
+<b>先记住最容易踩的坑：Type-C 线分「传数据版」和「普通充电版」。</b>充电线插上后板子灯会亮，但电脑永远认不到 COM 口 ——
+<b>灯亮 ≠ 能烧录</b>。至少准备一根明确标注「支持数据传输 / USB 2.0」的线。
+</div>
+
+<div class="toc">
+<b>快速目录：</b>
+<a href="#bag">0 包里有什么</a><a href="#buy">1 买什么</a><a href="#wire">2 接线</a>
+<a href="#com">3 找 COM 口</a><a href="#oneshot">4 一键烧录</a><a href="#flash">5 普通烧录</a>
+<a href="#play">6 开机与手机连接</a><a href="#ctrl">7 手机怎么操作</a><a href="#look">8 画面与分棱镜成像</a>
+<a href="#tech">9 技术说明</a><a href="#trouble">10 故障速查</a>
+</div>
+
+<h2 id="bag">0 包里有什么</h2>
+<table><tr><th>文件 / 目录</th><th>作用</th></tr>
+<tr><td><code>一键烧录.bat</code></td><td>双击即可烧录，会问你 COM 口（直接回车用 COM3）。中文用 GBK 编码、任意解压路径都能跑</td></tr>
+<tr><td><code>planetarium-merged-16MB.bin</code></td><td>整片 16MB 合并镜像，一键包烧的就是它（写 <code>0x0</code>）</td></tr>
+<tr><td><code>firmware/</code></td><td>四段固件 + SHA256 + 烧录地址说明，给 Flash Download Tool 用</td></tr>
+<tr><td><code>esptool.exe</code></td><td>乐鑫官方烧录工具，已放在包里，不用另外装</td></tr>
+<tr><td><code>界面图/</code></td><td>四颗星球实际屏幕画面、放大/缩小对比、总览图、手机控制台示意、球面纹理展开图</td></tr>
+<tr><td><code>源码/</code></td><td>完整 Arduino 工程与纹理/字模/预览生成脚本，可自行改星球、配色与 HUD</td></tr>
+<tr><td><code>星球-从买到玩.html</code></td><td>本说明</td></tr>
+<tr><td><code>工具下载/</code></td><td>Flash Download Tool 官方/镜像、VC 运行库、串口驱动网址</td></tr>
+</table>
+
+<figure><img src="界面图/ui-overview.png" alt="四颗星球实际画面总览与分棱镜成像对照">
+<figcaption>四颗星球透过分棱镜看到的画面（纯黑透明背景、只有星球与下方名字），以及底部「LCD 原始输出水平镜像 / 棱镜成像后」的成像对照。</figcaption></figure>
+
+<h2 id="buy">1 买什么</h2>
+<table><tr><th>配件</th><th>规格</th><th>说明</th></tr>
+<tr><td>主控板</td><td>ESP32-S3-N16R8</td><td>16MB Flash + 8MB OPI PSRAM，必须带 PSRAM：整帧缓冲和球面映射缓存放 PSRAM</td></tr>
+<tr><td>屏幕</td><td>1.54 寸 ST7789 240×240 SPI</td><td>无触摸版本即可，本项目的操作全在手机网页上</td></tr>
+<tr><td>Type-C 线</td><td><b>必须支持数据传输</b></td><td>充电专用线认不到 COM 口</td></tr>
+<tr><td>杜邦线</td><td>母对母 7 根左右</td><td>接 SCK / MOSI / CS / DC / RST / VCC / GND</td></tr>
+</table>
+<div class="note">板子上的 BOOT 键也能用：短按切下一颗星球，长按开关自转。所以不接手机也能看，但切换和放大主要靠手机。</div>
+
+<h2 id="wire">2 接线</h2>
+<table><tr><th>屏幕引脚</th><th>ESP32-S3 GPIO</th><th>备注</th></tr>
+<tr><td>SCK / SCL</td><td>12</td><td>SPI 时钟</td></tr>
+<tr><td>MOSI / SDA</td><td>11</td><td>SPI 数据</td></tr>
+<tr><td>CS</td><td>10</td><td>片选</td></tr>
+<tr><td>DC</td><td>9</td><td>数据/命令</td></tr>
+<tr><td>RST / RES</td><td>8</td><td>复位</td></tr>
+<tr><td>BL</td><td>3V3</td><td>背光直接接 3V3 常亮（固件里 BL = -1）</td></tr>
+<tr><td>VCC</td><td>3V3</td><td>供电</td></tr>
+<tr><td>GND</td><td>GND</td><td>共地</td></tr>
+</table>
+<figure><img src="界面图/wiring.svg" alt="接线示意"><figcaption>通用 ESP32-S3 + ST7789 240×240 接法，接好这 7 根线即可。</figcaption></figure>
+
+<h2 id="com">3 找 COM 口</h2>
+<p>插上数据线后，Windows「设备管理器 → 端口 (COM 和 LPT)」会出现类似 <code>USB-Enhanced-SERIAL CH343 (COM3)</code> 的设备，记住括号里的 COM 号。
+若完全没有端口，先装 <code>工具下载/</code> 里的 CH343 / CH340 驱动，再换一根确认能传数据的 Type-C 线。</p>
+
+<h2 id="oneshot">4 一键烧录（推荐）</h2>
+<ol>
+<li>把整个 <b>星球-一键包</b> 文件夹解压出来，放在任意位置（中文名、带空格的路径都行）。</li>
+<li>双击 <code>一键烧录.bat</code>，按提示输入 COM 口，直接回车默认 <code>COM3</code>。</li>
+<li>等它跑完，出现 <code>Hash of data verified</code> 就是成功，约 1 分钟。</li>
+</ol>
+<div class="good">bat 已按中文 Windows 处理：GBK(ANSI) 编码 + CRLF 换行 + <code>chcp 936</code> + <code>%~dp0</code> 相对自身路径，所以不会出现中文乱码，也不要求解压到 C 盘。</div>
+
+<h2 id="flash">5 Flash Download Tool 普通烧录</h2>
+<p>装好 Flash Download Tool 3.9.11（<code>工具下载/</code> 里有官方与国内镜像地址），选 <b>ESP32-S3</b>、
+<b>Develop 模式</b>、SPI SPEED 80MHz、SPI MODE DIO、Flash Size 16MB，按下表把四段固件填进去并全部勾选：</p>
+<table><tr><th>地址</th><th>文件</th></tr>
+<tr><td><code>0x0</code></td><td><code>firmware/bootloader.bin</code></td></tr>
+<tr><td><code>0x8000</code></td><td><code>firmware/partitions.bin</code></td></tr>
+<tr><td><code>0xe000</code></td><td><code>firmware/boot_app0.bin</code></td></tr>
+<tr><td><code>0x10000</code></td><td><code>firmware/planetarium.bin</code></td></tr>
+</table>
+<p>也可以只勾第一行、把文件换成根目录的 <code>planetarium-merged-16MB.bin</code>（地址 <code>0x0</code>），与一键包完全等价。
+<code>firmware/SHA256SUMS.txt</code> 可用于核对固件完整性。</p>
+<figure><img src="界面图/flash-tool.svg" alt="Flash Download Tool 设置示意"><figcaption>官方图形工具的填写示意：四段地址一次填好，波特率可用 460800。</figcaption></figure>
+
+<h2 id="play">6 开机与手机连接</h2>
+<ol>
+<li>烧录完成板子自动重启，屏幕是<b>纯黑背景</b>（透过分棱镜即透明），中央悬浮一颗会自转的<b>地球</b>，球体正下方是「地球 / EARTH」。</li>
+<li>打开手机 WiFi，连热点 <b>Planetarium</b>（无密码）。手机可能提示「此网络无互联网」，选<b>保持连接</b>。</li>
+<li>浏览器打开 <b>http://192.168.4.1</b>，就是「星图指挥台」控制台。</li>
+</ol>
+<div class="warn">手机连的是板子的局域热点，没有外网，网页里所有资源都在板子上，离线也能用。用完想上网，把 WiFi 切回家里/手机热点即可。</div>
+
+<h2 id="ctrl">7 手机怎么操作</h2>
+<table><tr><th>位置</th><th>操作</th><th>效果</th></tr>
+<tr><td>目标卡片</td><td>点 <b>地球 / 火星 / 土星 / 月球</b></td><td>切换目标，板子重新烘焙球面纹理与光照，土星会显示前后遮挡的环系</td></tr>
+<tr><td>光学放大</td><td>拖滑杆，或按 <b>- / +</b></td><td>7 档缩放（半径 42~100px，x1.0~x2.3），板子与手机星图同步放大</td></tr>
+<tr><td>分棱镜成像</td><td><b>不翻转 / 水平镜像 / 180° 翻转 / 垂直镜像</b></td><td>默认 <b>水平镜像 ★</b>：一次反射式棱镜做左右（水平）镜像，板子输出前整帧水平镜像补偿，透过棱镜看到的字是正的、名字在星球下方。棱镜装法不同时换一种即可</td></tr>
+<tr><td>棱镜几何校准</td><td><b>垂直拉伸</b> 100~220%、<b>画面上下</b> -60~+60px、<b>恢复默认校准</b></td><td>斜着看棱镜会把球体压成椭圆、像会偏下：拉伸滑杆在 LCD 上预先把画面垂直拉长，反射压缩后变回正圆；上下滑杆把虚像挪进棱镜窗口中央</td></tr>
+<tr><td>系统</td><td><b>自转 AUTO</b></td><td>自然状态下持续自转；关掉可定住观察某一面</td></tr>
+<tr><td>系统</td><td><b>星图 HUD</b></td><td>默认关闭以保持纯黑透明；打开后才显示深空星图、方位刻度、同心轨道、雷达扫掠与锁定括号</td></tr>
+<tr><td>系统</td><td><b>扫描</b></td><td>触发一次「SCANNING」提示</td></tr>
+<tr><td>板子 BOOT 键</td><td>短按 / 长按</td><td>短按切下一颗星球；长按开关自转</td></tr>
+</table>
+<figure><img src="界面图/web-ui.png" alt="手机控制台示意">
+<figcaption>手机网页控制台：上方 canvas 显示棱镜成像后的画面（同一套 3D 球面算法），下方是四张目标卡片、光学放大滑杆、分棱镜成像翻转、棱镜几何校准与系统开关。</figcaption></figure>
+
+<h2 id="look">8 画面与分棱镜成像</h2>
+<p>默认是<b>纯黑背景</b>——分棱镜里黑色不发光，看起来就是<b>透明</b>，于是只有星球悬浮在空中。
+星球按「在太空看下来」的实拍观感渲染：光源在左上前方，<b>柔和晨昏线</b>把昼面与近黑的夜面分开，
+迎光侧有一圈<b>大气辉光</b>和薄薄的<b>球外光晕</b>，边缘做<b>临边昏暗</b>；地球夜面有稀疏<b>城市灯光</b>，
+土星环先画远侧、被球遮住、再画近侧，<b>卡西尼缝</b>与前后遮挡都保留。
+<b>中文名 + 英文名居中显示在球体正下方</b>，随放大倍数自适应点阵大小，永远不会压到球。</p>
+<div class="note"><b>实拍里为什么会出现「两个球、下面那个压扁、还有彩虹边」：</b>
+这套装置是典型的<b>一次反射 / 分光板</b>光路：竖直 LCD 经 45° 斜板反射成一个<b>上下颠倒且被透视压扁</b>的虚像，
+所以下方那个球是倒立椭圆；LCD 本身若没被遮住，就会同时看到一个正立的屏像，形成重影；
+斜板前后两个表面还会各自反射一次，出现更淡的第二层像。彩虹色来自半透半反膜/亚克力的<b>色散</b>，
+加手机拍摄的摩尔纹，不是固件画错。固件侧能修的是<b>成像方向（水平镜像）、抗色散配色与几何预畸变（垂直拉伸 / 上下平移）</b>；
+重影、色散与背光漏光属于光路，需要遮光框、单面镀膜分光片或偏振片处理，详见第 10 节。</div>
+<div class="shots">
+<figure><img src="界面图/screen-lcd-hmirror.png" alt="LCD 原始输出 水平镜像"><figcaption>板子 LCD 的原始输出：整帧水平镜像补偿，字左右相反但上下正常、名字仍在下方。</figcaption></figure>
+<figure><img src="界面图/screen-earth.png" alt="分棱镜成像后"><figcaption>透过分棱镜看到的最终画面：字是正的，名字在星球正下方，背景透明。</figcaption></figure>
+</div>
+<div class="shots">
+<figure><img src="界面图/screen-saturn-zoom.png" alt="土星放大"><figcaption>土星放大到 x2.3：环系超出画面边缘，卡西尼缝与前后遮挡清晰可见。</figcaption></figure>
+<figure><img src="界面图/screen-earth-wide.png" alt="地球缩小"><figcaption>缩小到 x1.0：星球变小，名字跟着下移，背景仍是纯黑。</figcaption></figure>
+</div>
+<figure><img src="界面图/screen-hud.png" alt="可选星图 HUD">
+<figcaption>可选的「战舰指挥官」星图 HUD（默认关闭）：深空星云、闪烁恒星、星座连线、战术网格、方位刻度、同心轨道、锁定括号、雷达扫掠与扫描线。</figcaption></figure>
+<figure><img src="界面图/球面纹理-展开图.png" alt="球面纹理展开图">
+<figcaption>四颗星球 256×128 等距圆柱投影球面纹理的展开图（程序化生成，经度方向无缝）：地球陆海云、火星锈红极冠、土星条带大白斑、月球月海环形山。</figcaption></figure>
+
+<h2 id="tech">9 技术说明</h2>
+<table><tr><th>项目</th><th>实现</th></tr>
+<tr><td>3D 球面</td><td>逐像素求球面法线 → 逆轴倾角 → 等距圆柱投影取纹理 → 朗伯余弦取 0.95 次幂的强明暗 + 临边昏暗 + 镜面太阳反光 → 迎光侧大气辉光/球外光晕 + 临边昏暗；夜面近黑，地球夜面有稀疏城市灯光</td></tr>
+<tr><td>自转</td><td>光源固定在观察坐标系，自转等价于经度平移；球面映射、光照、大气全部预缓存，每帧只做 <code>u = uMap + 自转偏移</code> 查表</td></tr>
+<tr><td>土星环</td><td>倾斜椭圆环带（C/B/A 环 + 卡西尼缝），先画远侧环、再画球遮住、最后画近侧环，形成真实前后遮挡</td></tr>
+<tr><td>分棱镜成像</td><td>纯黑背景 = 棱镜透明；逻辑画面（棱镜成像后所见）在推屏前按 <code>flipMode</code> 做整帧补偿：0 不翻转 / 1 水平镜像（默认，对应一次反射式棱镜）/ 2 180° / 3 垂直镜像。名字与星球一起翻转，所以最终位置与朝向都正确</td></tr>
+<tr><td>棱镜几何校准</td><td>轴对齐变换用 <code>xLut/yLut</code> 预计算查表实现，每帧只做一次采样；<code>prismWarp</code>(100~220%) 做垂直预拉伸抵消斜板压缩，<code>prismShift</code>(-60~60px) 垂直平移虚像位置，接口 <code>/a?act=warp&v=</code>、<code>/a?act=shift&v=</code>、<code>/a?act=cal</code> 复位。校准到 220% 仍稳定 24 FPS</td></tr>
+<tr><td>星球名字</td><td>16×16 中文点阵 + 5×7 英文字模，居中画在球体正下方；按剩余高度自动选 1×/2× 点阵，放大到最大也不越界</td></tr>
+<tr><td>性能</td><td>240×240 RGB565 整帧缓冲在内部 RAM，翻转缓冲/可选星图底纹/映射缓存放 PSRAM；纯黑模式实测 23~25 FPS，切星球/缩放时重建缓存约 150ms</td></tr>
+<tr><td>固件</td><td>Arduino-ESP32 3.2.1-cn，<code>FlashSize=16M, PSRAM=opi, PartitionScheme=huge_app</code>；合并镜像写 <code>0x0</code></td></tr>
+<tr><td>接口</td><td><code>/</code> 控制台、<code>/s</code> 状态 JSON（含 <code>flip/warp/shift</code>）、<code>/a?act=planet&id=</code>、<code>/a?act=zoom&v=</code>、<code>/a?act=spin&on=</code>、<code>/a?act=hud&on=</code>、<code>/a?act=flip&v=0..3</code>、<code>/a?act=warp&v=100..220</code>、<code>/a?act=shift&v=-60..60</code>、<code>/a?act=cal</code>、<code>/a?act=scan</code></td></tr>
+<tr><td>纹理与字模</td><td><code>gen_textures.py</code> 生成 4 张索引纹理 + 128 色调色板；<code>gen_font.py</code> 生成 5×7 ASCII 与 16×16 中文点阵；<code>gen_preview.py</code> 与固件同算法重算屏幕画面</td></tr>
+</table>
+
+<h2 id="trouble">10 故障速查</h2>
+<table><tr><th>现象</th><th>处理</th></tr>
+<tr><td>电脑认不到 COM 口</td><td>换明确支持数据传输的 Type-C 线；装 CH343/CH340 驱动；换一个 USB 口</td></tr>
+<tr><td>一键 bat 中文乱码</td><td>不要把它拖进编辑器另存为 UTF-8；包内是 GBK + CRLF，直接双击即可</td></tr>
+<tr><td>屏幕全黑 / 白屏</td><td>核对第 2 节接线，尤其 BL 与 VCC 都要接 3V3；重新上电</td></tr>
+<tr><td>手机连上热点打不开网页</td><td>确认连的是 <code>Planetarium</code> 且选择「保持连接」；地址写 <code>192.168.4.1</code>（不要加 https）</td></tr>
+<tr><td>透过棱镜字是反的 / 倒的</td><td>网页「PRISM IMAGING / 分棱镜成像」里换一种翻转：默认「水平镜像 ★」（一次反射式棱镜做左右镜像）；若字上下颠倒说明棱镜是上下镜像，改选「垂直镜像」；若确实转了 180° 就选「180° 翻转」</td></tr>
+<tr><td>球被压扁成椭圆、像偏下</td><td>斜着看 45° 分光板会有透视压缩，属光路几何；用「PRISM CALIBRATION」的垂直拉伸滑杆（先试 150%）把球拉回正圆，再用画面上下滑杆把像挪进窗口中央</td></tr>
+<tr><td>出现两个球 / 底下还有一个淡淡的</td><td>LCD 没被遮住时既能<b>直接看到屏</b>、又能看到<b>棱镜反射虚像</b>；板子的前后两个表面还会各自反射一次形成第二层淡影。用黑色卡纸/遮光罩挡住 LCD 直射视线、只留棱镜窗口，或把板换成单面镀膜分光片</td></tr>
+<tr><td>字整个倒过来、还跑到球上方</td><td>这就是上一版按「垂直镜像」补偿的后果：棱镜本身是水平镜像 H，再叠一次垂直镜像 V，H∘V = 180°，字既倒又反、名字从下方翻到上方。本版默认已改成「水平镜像 ★」，并按 <b>H∘H = 原样</b> 让字正、名字在下方；若你的设备仍是倒的，在网页里换「不翻转」或「垂直镜像」试一次即可</td></tr>
+<tr><td>星球发彩虹色 / 颜色不像图例</td><td>分光板把白色高亮像素按波长分开（色散）就会出彩虹油膜，尤其纯白云、冰盖与极冠最明显。v2 已把纹理改成<b>低频大色块、窄色相、通道上限 205 不过曝</b>，亮度上限 1.13×205≈232 仍不到纯白，并把亮度级提到 40 级消除同心色带；若仍有彩边，可再贴偏振片、换低色散玻璃或降低屏亮度</td></tr>
+<tr><td>球看起来是平的、没有立体感</td><td>v2 球面光照是<b>强朗伯明暗（0.95 次幂）+ 临边昏暗（球心亮、边缘暗）+ 镜面太阳反光</b>，地球还加了夜面城市灯光与迎光侧蓝色大气辉光；土星环前后遮挡、卡西尼缝也在。若透过棱镜仍觉得平，多半是重影/压扁造成，先用「垂直拉伸」校准几何</td></tr>
+<tr><td>球边缘有彩虹 / 镭射色</td><td>不是固件颜色错：半透半反膜、亚克力应力双折射与衍射膜对不同波长折射角不同（色散），最亮的大气辉光边缘最明显；手机拍 LCD 的摩尔纹会加重。可换低色散光学玻璃 / 贴偏振片、降低屏亮度、关掉「星图 HUD」</td></tr>
+<tr><td>黑底在棱镜里发灰、不够透明</td><td>ST7789 是常亮背光 LCD，黑色像素仍有背光漏光（BL 接 3V3 无法软件关断）。纯黑已是最暗，要真正「只剩星球」需在屏与棱镜之间加黑色遮光框，只露出球与名字区域</td></tr>
+<tr><td>背景不透明、能看到一整块屏</td><td>确认「星图 HUD」是关闭的：默认纯黑才是棱镜透明；打开 HUD 会出现深空星图底纹</td></tr>
+<tr><td>切换星球时顿一下</td><td>正常现象：重新烘焙球面映射与光照缓存约 150ms，之后恢复 25 FPS</td></tr>
+<tr><td>想自己改星球 / 配色 / HUD</td><td>看 <code>源码/</code>，改完用 <code>源码/编译烧录说明.txt</code> 里的命令重编译</td></tr>
+</table>
+"""
+
+HTML = ('<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<title>星球 · 分棱镜星图观测台：从买到玩（一键烧录 / 普通烧录）</title>'
+        '<style>' + CSS + '</style>' + BODY + '</html>')
+
+for p in OUTS:
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    open(p, "w", encoding="utf-8", newline="\n").write(HTML)
+    print("wrote", p, len(HTML))

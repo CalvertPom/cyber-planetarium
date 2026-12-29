@@ -1,0 +1,14 @@
+build*/
+*.bin
+!docs/firmware/*.bin
+!firmware/planetarium-merged-16MB.bin
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+*.elf
+*.map
+release/
+pkg/
+*.zip
+*.miora
