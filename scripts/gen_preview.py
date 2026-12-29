@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
 星球 · 分棱镜观测台 —— 屏幕画面模拟器
-与 Planetarium.ino 完全同构地重算球面映射/强朗伯+临边昏暗+镜面反光光照/迎光侧大气光晕/
+与 Planetarium.ino 完全同构地重算球面映射/强朗伯+临边昏暗+镜面反光光照/球内薄临边大气/
 土星环/星球名字，输出 240x240 的「棱镜成像后所见画面」与「LCD 原始输出(水平镜像)」。
-v3：多色相 k-means 调色板 + 陆海云层高频细节；一次反射式棱镜 = 水平镜像（flip=1）。
+v4：NASA/USGS 真实等距圆柱贴图；球外无光晕；一次反射式棱镜 = 水平镜像（flip=1）。
 默认纯黑背景（分棱镜里即透明），星图 HUD 仅按需开启。
 """
 import math
@@ -259,9 +259,7 @@ def render(pi=0, zi=3, rotdeg=0, ms=1200, hud=False, autoSpin=True, notice=""):
             i = y * W + x
             dp = nx * LX + ny * LY
             if r2 >= 1:
-                rr = math.sqrt(r2); fall = 1 - (rr - 1) / .11
-                side = .30 + .70 * max(0, min(1, .5 + dp / rr / .8))
-                if fall > 0: hM[i] = int(fall * fall * side * 4 * atmoA)
+                # v4：球外纯黑，不画光晕（与固件一致）
                 continue
             nz = math.sqrt(1 - r2)
             ay = ny * ct + nz * st; az = -ny * st + nz * ct
@@ -272,7 +270,7 @@ def render(pi=0, zi=3, rotdeg=0, ms=1200, hud=False, autoSpin=True, notice=""):
             limbDark = .78 + .22 * nz
             spc = max(0, min(1, dot)) ** 26 * specA
             lv = int(max(0, min(1, lit * limbDark + spc)) * (LEVELS - 1))
-            limb = 4 * ((r2 - .72) / .28) ** 2 if r2 > .72 else 0
+            limb = 2.4 * ((r2 - .90) / .10) ** 2 if r2 > .90 else 0
             uM[i], vM[i], lM[i], eM[i] = u, v, lv, int(limb * (.25 + .75 * lit) * atmoA)
     # 土星环
     ring = []

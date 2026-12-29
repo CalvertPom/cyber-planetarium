@@ -1,0 +1,15 @@
+球面贴图来源（权威数据 / 公开授权）
+==================================
+Solar System Scope Textures  https://www.solarsystemscope.com/textures/
+授权：CC BY 4.0（可商用，需署名 Solar System Scope）
+底图数据来自 NASA / USGS / ESA 的公开行星测绘成果：
+
+  2k_earth_daymap.jpg  NASA Blue Marble / MODIS 陆海冰真彩色合成（无云）
+  2k_earth_clouds.jpg  NASA 云层掩膜（黑白，亮度=云量），与 daymap 叠加成经典蓝色弹珠
+  2k_mars.jpg          NASA/USGS 火星全球彩色镶嵌（MGS / MOLA 色调制图）
+  2k_saturn.jpg        Cassini 土星全球纬向条带拼图
+  2k_moon.jpg          NASA LRO / Clementine 月面反照率镶嵌
+
+全部为 2048x1024 等距圆柱投影，y=0 为北极、y=1023 为南极，经度无缝。
+gen_textures.py 将其重采样到 256x128、按每星球 64 色 k-means 量化成索引纹理，
+再写入 Planetarium/textures.h 与网页 canvas 用的 base64 精简版。

@@ -80,7 +80,7 @@ def overview():
     d.line([(56, y), (W - 56, y)], fill=LINE, width=1)
     d.text((56, y + 18), "纯黑背景透过分棱镜即透明：画面只有立体自转的星球与下方的名字；手机切目标、放大缩小、切换成像翻转",
            font=F(21), fill=CYAN)
-    d.text((56, y + 58), "V2.2 真实卫星纹理：多色相 64 色调色板 / 陆海云层高频细节 / 柔和大气边 / 强朗伯明暗与太阳反光",
+    d.text((56, y + 58), "V2.3 NASA 实测贴图：Blue Marble 陆海云 / 火星镶嵌 / Cassini 条带 / LRO 月面；球外纯黑无光晕",
            font=F(18), fill=DIM)
     # 分棱镜成像对照
     y2 = y + 120

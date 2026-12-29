@@ -2,6 +2,7 @@
 """Static consistency checks for the Planetarium repository."""
 from pathlib import Path
 import json
+import os
 import re
 
 root = Path(__file__).resolve().parents[1]
@@ -26,7 +27,7 @@ for name, value in {"TFT_SCLK": 12, "TFT_MOSI": 11, "TFT_RST": 8, "TFT_DC": 9, "
 for pin in (12, 11, 8, 9, 10):
     check("GPIO%d" % pin in readme, "README missing GPIO%d" % pin)
 check('AP_SSID "Planetarium"' in cfg, "Wrong AP SSID")
-# V2.0 imaging + V2.1 pixel byte order + V2.2 texture/lighting
+# V2.0 imaging + V2.1 pixel byte order + V2.2/V2.3 texture & lighting
 check("flipMode  = 1" in ino, "default flip must be horizontal mirror (1)")
 check("horizontal mirror" in ino, "prism log should state horizontal mirror")
 check("flipMode = 1; prismWarp" in ino, "cal reset must restore flip=1")
@@ -45,6 +46,11 @@ check("pixel format: fb little-endian" in ino, "serial log must state pixel form
 check("TEX_NPC" in tex and "TEX_PALETTE[256]" in tex, "v3 texture must be 64 colors x 4 planets")
 check("4 * TEX_NPC" in ino, "shadeLut must cover the full 256-color palette")
 check("0.82f" in ino and "0.78f" in ino, "v3 lighting constants required")
+check("edgeMap[i] = 0;" in ino and "0.90f" in ino, "V2.3 must remove outer halo and keep thin limb")
+check("NASA" in tex and "MEDIANCUT" in tex, "textures.h must be generated from NASA maps")
+check((root / "textures_src" / "来源说明.txt").is_file(), "NASA texture attribution required")
+check("PALB64" in web and "TEXB64" in web, "web canvas must embed the real texture data")
+check("V2.3" in readme and "CC BY 4.0" in readme, "README must document V2.3 texture license")
 check(bat.startswith(b"@echo off") and b"\r\n" in bat and b"chcp 936" in bat and b"%~dp0" in bat,
       "bat must be GBK + CRLF + chcp 936 + %~dp0")
 try:

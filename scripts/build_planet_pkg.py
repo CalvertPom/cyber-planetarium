@@ -135,9 +135,9 @@ w(os.path.join(PKG, "先看我.txt"), """星球 · 分棱镜星图观测台  一
 
 【其它】
 · 想用官方图形工具：看 firmware/烧录地址与设置.txt 和《星球-从买到玩.html》第 5 节。
-· 界面图/ 里有四颗星球的实际屏幕画面、V2.1 字节序故障复现对照、LCD 水平镜像原始输出对照、
+· 界面图/ 里有四颗星球（NASA 真实贴图）的实际屏幕画面、V2.1 字节序故障复现对照、LCD 水平镜像原始输出对照、
   放大对比、可选星图 HUD、总览与手机控制台示意。
-· 源码/ 里是完整 Arduino 工程和纹理、字模、画面预览的生成脚本。
+· 源码/ 里是完整 Arduino 工程、NASA 贴图来源与授权说明、纹理/字模/画面预览生成脚本。
 · 包可以解压到任何路径（中文、带空格都行），bat 不会乱码。
 
 硬件：ESP32-S3-N16R8（16MB Flash + 8MB PSRAM）+ ST7789 240x240 1.54 寸屏
@@ -160,6 +160,7 @@ for fn in ("Planetarium.ino", "config.h", "web.h", "textures.h", "font_ascii.h",
     cp(os.path.join(SRC, fn), os.path.join(PKG, "源码", fn))
 for fn in ("gen_textures.py", "gen_font.py", "gen_preview.py", "gen_planet_ui.py", "gen_planet_doc.py"):
     cp(os.path.join(ROOT, fn), os.path.join(PKG, "源码", fn))
+cp(os.path.join(ROOT, "textures_src", "来源说明.txt"), os.path.join(PKG, "源码", "贴图来源说明.txt"))
 w(os.path.join(PKG, "源码", "编译烧录说明.txt"), """星球 · 星图指挥台  源码编译说明
 ================================
 环境：Arduino-ESP32 3.2.1-cn（esp32:esp32 板卡包），Arduino CLI 或 Arduino IDE 均可。
@@ -174,7 +175,8 @@ tools\\arduino-cli.exe compile --fqbn "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=o
 esptool.exe --chip esp32s3 --port COM3 --baud 460800 --before default_reset --after hard_reset write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m 0x0 Planetarium.ino.merged.bin
 
 生成脚本（Python 3 + Pillow）：
-  gen_textures.py  -> Planetarium/textures.h   四张 256x128 球面索引纹理 + 128 色调色板
+  gen_textures.py  -> Planetarium/textures.h   四张 256x128 NASA 贴图索引纹理 + 256 色调色板
+                     （读 textures_src/ 下 2k_*.jpg，并给网页注入 128x64 精简贴图）
   gen_font.py      -> font_ascii.h / font_cn.h 5x7 ASCII 与 16x16 中文点阵
   gen_preview.py   -> assets/屏幕实际画面-*.png 与固件同算法的画面预览
   gen_planet_ui.py -> 交付界面图（总览、手机控制台示意）
@@ -209,17 +211,19 @@ ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 星球观测台**：屏幕纯
   本项目颜色常量为标准小端 RGB565，推屏却走 `writePixels(..., true, true)` 的不交换分支（ESP32 硬 SPI 用
   `SPI.writeBytes()`），其他项目用 `BSWAP16` 存大端。整帧字节互换把亮度低位搬到 R/G 高位，明暗渐变旋成色相渐变。
   现于 `frameOut()` 统一 `__builtin_bswap16`，与既有项目一致；直接看 LCD 也是正常颜色
-- **V2.2 画面重做（本次）**：旧版球缘一圈锐利亮边来自大气光晕峰值过高 + 夜面城市灯光弧点，
-  洲海不分来自按亮度排序的一维 32 色调色板。现改为 **每星球 64 色 RGB 空间 k-means 多色相调色板**、
-  大陆边缘/洋流/纬向旋涡云带高频细节、通道上限 240、朗伯 0.82 次幂 + 柔和临边昏暗、
-  球内外大气连续平滑（峰值 4）并去掉城市灯光；地球深蓝海洋 + 绿棕大陆 + 白云带，
-  火星锈红暗区、土星高频条带、月球月海环形山都清晰
+- **V2.3 真实行星贴图（本次）**：不再用程序化噪声编颜色。球面纹理换成 **Solar System Scope
+  （CC BY 4.0）整理的 NASA / USGS / ESA 公开行星测绘成果**：地球 = Blue Marble 陆海冰真彩色 +
+  云层掩膜（可辨认非洲、阿拉伯半岛与纬向旋涡云带）、火星全球彩色镶嵌、Cassini 土星纬向条带、
+  LRO/Clementine 月面反照率。2048×1024 等距圆柱 → 256×128 → 每星球 64 色 MEDIANCUT 量化，
+  手机网页 canvas 用同数据源 128×64 精简版。来源与授权见 `源码/贴图来源说明.txt`
+- **V2.3 去掉球外光晕（本次）**：`r2 ≥ 1` 的球外区域一律纯黑，实拍视频里「一圈外围多余的青蓝光」
+  就是旧版画的大气光晕；只保留球内 `r2 > 0.90` 的极薄临边大气（峰值 2.4），月球几乎没有
 - **立体光照**：球面朗伯明暗 0.82 次幂 + 柔和临边昏暗 + 镜面太阳反光，40 级亮度消除同心色带
 - **手机操作**：四张目标卡片、光学放大滑杆/±按钮（7 档，x1.0~x2.3）、自转开关、
   成像翻转、可选星图 HUD、扫描；canvas 显示棱镜成像后的画面
 - **BOOT 键**：短按切下一颗星球，长按开关自转
 - **3D 实现**：球面法线 → 等距圆柱投影纹理 → 强朗伯明暗 + 临边昏暗 + 镜面太阳反光 → 迎光侧
-  大气辉光/球外光晕；自转等价于经度平移，球面映射/光照/大气预缓存，每帧只查表，240×240 全屏 23~25 FPS
+  球内薄临边大气（球外纯黑）；自转等价于经度平移，球面映射/光照/大气预缓存，每帧只查表，240×240 全屏 23~25 FPS
 - **可选星图**（默认关闭）：深空星云、闪烁恒星、星座连线、战术网格、同心轨道虚线圆、
   方位刻度、四角锁定括号、十字准星、雷达扫掠、扫描线
 
@@ -229,7 +233,7 @@ ESP32-S3-N16R8 + ST7789 240×240 的**分棱镜 3D 星球观测台**：屏幕纯
 | `星球-一键包/` | 给朋友的一键烧录包（esptool + 16MB 合并镜像 + 四段固件 + 界面图 + 源码） |
 | `星球-一键包.zip` | 同上压缩包 |
 | `星球-从买到玩.html` | 从买配件、接线、烧录到手机操作与分棱镜成像的图文指引 |
-| `界面图/` | 四颗星球实际画面、LCD 水平镜像原始输出对照、缩放对比、可选星图 HUD、总览图、手机控制台示意、球面纹理展开图、V2.1 字节序故障复现对照、网页离线预览 |
+| `界面图/` | 四颗星球实际画面（NASA 贴图）、LCD 水平镜像原始输出对照、缩放对比、可选星图 HUD、总览图、手机控制台示意、NASA 贴图展开图、V2.1 字节序故障复现对照、网页离线预览 |
 | `planetarium-source/` | 完整 Arduino 工程与生成脚本 |
 | `cyber-planetarium/` | GitHub 同步仓库（源码、CI、Pages、Release）：https://github.com/CalvertPom/cyber-planetarium |
 

@@ -10,7 +10,7 @@
  *
  * 3D 观察：逐像素球面法线 + 等距圆柱投影纹理采样 + 强朗伯明暗 + 临边昏暗 + 镜面太阳反光的
  * 立体光照 + 迎光侧大气辉光/球外光晕，夜面近黑；
- * 纹理 v3：多色相 k-means 调色板 + 真实卫星观感的陆海云层高频细节；帧缓冲内是标准小端 RGB565，
+ * 纹理 v4：NASA/USGS 真实行星等距圆柱贴图，64 色 MEDIANCUT 量化；帧缓冲内是标准小端 RGB565，
  * 推屏前在 frameOut() 统一转大端（少这一步会整帧字节错位、明暗渐变变彩虹色相环）；
  * 自然状态持续自转（各星球自转速度/轴倾角不同）；土星有前后遮挡的环系与卡西尼缝。
  * 因为光源固定在观察坐标系、自转只是经度平移，球面映射/光照/大气可全部预缓存：
@@ -320,12 +320,9 @@ static void rebuildSphere() {
       if (r2 >= 1.0f) {
         lvMap[i] = LV_OUT;
         // 球外大气光晕：只在迎光侧明显，向外二次衰减（黑底上的一圈薄辉光）
-        float rr = sqrtf(r2);
-        // v3：球外光晕峰值只有 4，且与球内临边大气在 r2=1 处连续、向外平滑衰减，
-        // 不再出现贴着球缘那一圈锐利亮线（像屏幕坏线的描边）
-        float fall = 1.0f - (rr - 1.0f) / 0.11f;
-        float side = 0.30f + 0.70f * constrain(0.5f + d / rr / 0.8f, 0.0f, 1.0f);
-        edgeMap[i] = (fall > 0) ? (uint8_t)(fall * fall * side * 4.0f * atmoAmt / 8.0f) : 0;
+        // v4：球外一律纯黑（分棱镜里即透明）。实拍里「一圈外围多余的青蓝光」
+        // 就是旧版的球外大气光晕，真实太空照片中球缘之外没有发光圆环。
+        edgeMap[i] = 0;
         continue;
       }
       float nz = sqrtf(1.0f - r2);
@@ -346,7 +343,8 @@ static void rebuildSphere() {
       float spec = powf(constrain(dot, 0.0f, 1.0f), 26.0f) * specAmp;
       lvMap[i] = (uint8_t)(constrain(lit * limbDark + spec, 0.0f, 1.0f) * (TEX_LEVELS - 1));
       // 临边大气：迎光侧强、夜面弱（真实太空照片的蓝色/锈色薄边）
-      float limb = r2 > 0.72f ? 4.0f * powf((r2 - 0.72f) / 0.28f, 2.0f) : 0.0f;
+      // 临边大气只保留球内极薄一圈（真实大气层厚度约半径的 1%），迎光侧强、夜面弱
+      float limb = r2 > 0.90f ? 2.4f * powf((r2 - 0.90f) / 0.10f, 2.0f) : 0.0f;
       edgeMap[i] = (uint8_t)(limb * (0.25f + 0.75f * lit) * atmoAmt / 8.0f);
     }
   }
@@ -413,7 +411,7 @@ static void drawSphere() {
   for (int i = 0; i < (int)FB_SIZE; i++) {
     uint8_t e = edgeMap[i];
     uint8_t lv = lvMap[i];
-    if (lv == LV_OUT) {                       // 球外：迎光侧薄大气光晕
+    if (lv == LV_OUT) {                       // 球外：纯黑，不画任何光晕
       if (e) fb[i] = blend565(fb[i], atmo, e);
       continue;
     }
@@ -604,7 +602,7 @@ void setup() {
   }
   Serial.printf("prism imaging: flip=%d (1 = horizontal mirror), warp=%d%%, shift=%d\n",
                 (int)flipMode, (int)prismWarp, (int)prismShift);
-  Serial.printf("sphere: lambert 0.82 + soft limb + specular %.2f, v3 multi-hue texture\n",
+  Serial.printf("sphere: lambert 0.82 + soft limb + specular %.2f, NASA texture, no outer halo\n",
                 (double)PLANETS[curPlanet].spec);
   Serial.println("pixel format: fb little-endian RGB565 -> frameOut() bswap16 -> SPI.writeBytes()");
   Serial.printf("framebuffer in %s, free heap %u, free psram %u\n", inInternal ? "IRAM" : "PSRAM",
