@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-星球 · 分棱镜星图观测台 —— 球面纹理生成器（v2：抗色散 / 真实色 / 立体感）
+星球 · 分棱镜星图观测台 —— 球面纹理生成器（v2：真实配色 / 不过曝 / 立体感）
 输出 Planetarium/textures.h：4 张 256x128 等距圆柱投影索引纹理 + 128 色 RGB565 调色板。
 
 v2 设计约束（针对一次反射式分棱镜实拍出现的「彩虹油膜色」）：
@@ -60,7 +60,7 @@ def clamp(v, lo=0.0, hi=1.0):
 
 
 def cap(c):
-    """统一限幅：不过曝、不留纯白，减轻分棱镜色散。"""
+    """统一限幅：不过曝、不留纯白，保持真实配色。"""
     return tuple(clamp(x * 0.95, 0, CAP) for x in c)
 
 
@@ -225,7 +225,7 @@ def main():
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("#pragma once\n#include <stdint.h>\n")
         f.write("// 自动生成，请勿手改：gen_textures.py v2 -> 4 张 256x128 索引球面纹理\n")
-        f.write("// 低频大色块 / 窄色相 / 通道上限 205 不过曝，减轻分棱镜色散彩虹\n")
+        f.write("// 低频大色块 / 窄色相 / 通道上限 205 不过曝（真实配色，非过曝白）\n")
         f.write("#define TEX_W 256\n#define TEX_H 128\n")
         f.write("#define TEX_LEVELS 40\n")
         f.write("static const uint16_t TEX_PALETTE[%d] = {\n" % (NPL * NPC))

@@ -26,7 +26,7 @@ for name, value in {"TFT_SCLK": 12, "TFT_MOSI": 11, "TFT_RST": 8, "TFT_DC": 9, "
 for pin in (12, 11, 8, 9, 10):
     check("GPIO%d" % pin in readme, "README missing GPIO%d" % pin)
 check('AP_SSID "Planetarium"' in cfg, "Wrong AP SSID")
-# V2.0 imaging + lighting
+# V2.0 imaging + lighting + V2.1 pixel byte order
 check("flipMode  = 1" in ino, "default flip must be horizontal mirror (1)")
 check("horizontal mirror" in ino, "prism log should state horizontal mirror")
 check("flipMode = 1; prismWarp" in ino, "cal reset must restore flip=1")
@@ -39,6 +39,9 @@ check("#define TEX_LEVELS 40" in tex, "texture brightness levels should be 40")
 for act in ("act=planet&id=", "act=zoom&v=", "act=flip&v=", "act=warp&v=", "act=shift&v=", "act=cal"):
     check(act in web or act in ino, "Missing action: " + act)
 check("整帧水平镜像补偿" in guide and "flip=1" in guide, "guide must describe horizontal mirror / flip=1")
+check("__builtin_bswap16" in ino, "frameOut must byteswap RGB565 for SPI.writeBytes()")
+check("字节序错位" in guide and "frameOut()" in guide, "guide must document V2.1 byte-order root cause")
+check("pixel format: fb little-endian" in ino, "serial log must state pixel format")
 check(bat.startswith(b"@echo off") and b"\r\n" in bat and b"chcp 936" in bat and b"%~dp0" in bat,
       "bat must be GBK + CRLF + chcp 936 + %~dp0")
 try:
@@ -50,7 +53,7 @@ check([p["offset"] for p in parts] == [0, 32768, 57344, 65536], "manifest offset
 for p in parts:
     check((root / "docs" / p["path"]).exists(), "manifest missing " + p["path"])
 for img in ("ui-overview.png", "screen-earth.png", "screen-mars.png", "screen-saturn.png",
-            "screen-moon.png", "web-ui.png", "screen-lcd-hmirror.png"):
+            "screen-moon.png", "web-ui.png", "screen-lcd-hmirror.png", "字节序故障复现.png"):
     check((root / "docs" / "images" / img).exists(), "missing interface image: " + img)
 check(len(list((root / "docs" / "firmware").glob("*.bin"))) == 4, "four flash segments required")
 check((root / "firmware" / "planetarium-merged-16MB.bin").stat().st_size == 16777216, "merged image must be 16MB")

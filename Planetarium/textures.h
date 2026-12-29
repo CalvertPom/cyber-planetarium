@@ -1,7 +1,7 @@
 #pragma once
 #include <stdint.h>
 // 自动生成，请勿手改：gen_textures.py v2 -> 4 张 256x128 索引球面纹理
-// 低频大色块 / 窄色相 / 通道上限 205 不过曝，减轻分棱镜色散彩虹
+// 低频大色块 / 窄色相 / 通道上限 205 不过曝（真实配色，非过曝白）
 #define TEX_W 256
 #define TEX_H 128
 #define TEX_LEVELS 40

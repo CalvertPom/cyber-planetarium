@@ -10,7 +10,8 @@
  *
  * 3D 观察：逐像素球面法线 + 等距圆柱投影纹理采样 + 强朗伯明暗 + 临边昏暗 + 镜面太阳反光的
  * 立体光照 + 迎光侧大气辉光/球外光晕，夜面近黑（地球有稀疏城市灯光）；
- * 纹理用低频大色块、窄色相、不过曝的配色，减轻分棱镜色散造成的彩虹油膜纹；
+ * 纹理用低频大色块、窄色相、不过曝的配色；帧缓冲内是标准小端 RGB565，
+ * 推屏前在 frameOut() 统一转大端（少这一步会整帧字节错位、明暗渐变变彩虹色相环）；
  * 自然状态持续自转（各星球自转速度/轴倾角不同）；土星有前后遮挡的环系与卡西尼缝。
  * 因为光源固定在观察坐标系、自转只是经度平移，球面映射/光照/大气可全部预缓存：
  * 每帧只需 u = uMap + 自转偏移 的查表，所以 240x240 全屏 3D 也能跑满 25 FPS。
@@ -196,8 +197,7 @@ static void buildShadeLut() {
     uint16_t c = TEX_PALETTE[i];
     uint8_t R = (c >> 11) & 31, G = (c >> 5) & 63, B = c & 31;
     for (int l = 0; l < TEX_LEVELS; l++) {
-      // 夜面接近全黑（棱镜里即透明），迎光面按朗伯亮度拉开层次；
-      // 上限 1.13 × 纹理通道 205 ≈ 232，仍不到纯白，避免分棱镜把白光分出彩虹油膜
+      // 夜面接近全黑（棱镜里即透明），迎光面按朗伯亮度拉开层次；上限严格不过曝
       float f = 0.08f + (float)l / (TEX_LEVELS - 1) * 1.05f;
       int r = min(31, (int)(R * f)), g = min(63, (int)(G * f)), bl = min(31, (int)(B * f));
       shadeLut[i][l] = (r << 11) | (g << 5) | bl;
@@ -464,7 +464,6 @@ static uint8_t xLut[TFT_W];
 static int16_t yLut[TFT_H];
 
 static uint16_t* frameOut() {
-  if (flipMode == 0 && prismWarp == 100 && prismShift == 0) return fb;
   bool mx = (flipMode == 1 || flipMode == 2);   // 水平镜像
   bool my = (flipMode == 2 || flipMode == 3);   // 垂直镜像
   for (int x = 0; x < TFT_W; x++) xLut[x] = mx ? (TFT_W - 1 - x) : x;
@@ -480,7 +479,10 @@ static uint16_t* frameOut() {
     int sy = yLut[y];
     if (sy < 0) { memset(d, 0, TFT_W * sizeof(uint16_t)); continue; }
     const uint16_t* s = fb + sy * TFT_W;
-    for (int x = 0; x < TFT_W; x++) d[x] = s[xLut[x]];
+    // fb 内是标准小端 RGB565；tft.writePixels(..., true, true) 在 ESP32 硬 SPI 上
+    // 走 SPI.writeBytes() 不交换字节，故这里统一转成大端（与既有项目 BSWAP16 一致）。
+    // 少了这一步会把亮度低位搬到 R/G 高位，明暗渐变变成色相旋转 -> 整球彩虹油膜色。
+    for (int x = 0; x < TFT_W; x++) d[x] = __builtin_bswap16(s[xLut[x]]);
   }
   return pushBuf;
 }
@@ -608,6 +610,7 @@ void setup() {
                 (int)flipMode, (int)prismWarp, (int)prismShift);
   Serial.printf("sphere: lambert 0.95 + limb darkening + specular %.2f, tex cap 205 (no overexposure)\n",
                 (double)PLANETS[curPlanet].spec);
+  Serial.println("pixel format: fb little-endian RGB565 -> frameOut() bswap16 -> SPI.writeBytes()");
   Serial.printf("framebuffer in %s, free heap %u, free psram %u\n", inInternal ? "IRAM" : "PSRAM",
                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));

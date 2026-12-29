@@ -46,12 +46,13 @@ jobs:
           ls -la planetarium-firmware.zip
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: 星球 Planetarium V2.0
+          tag_name: v2.1.0
+          name: 星球 Planetarium V2.1
           body: |
-            V2.0 修复实拍反馈的三件事：字倒（棱镜为水平镜像，默认 flip=1）、
-            星球彩虹油膜色（低频大色块 / 窄色相 / 不过曝纹理）、缺少立体感
-            （强朗伯明暗 + 临边昏暗 + 镜面太阳反光 + 40 级亮度）。
+            V2.1 修复实拍反馈的颜色问题：彩虹油膜色不是分棱镜色散，而是帧缓冲字节序错位
+            （标准小端 RGB565 + writePixels bigEndian=true 的不交换分支，其他项目用 BSWAP16 存大端）。
+            frameOut() 现统一 __builtin_bswap16，直接看 LCD 也是正常的蓝色地球。
+            V2.0 的字倒（flip=1 水平镜像）与立体光照（强朗伯明暗 + 临边昏暗 + 镜面太阳反光）保留。
 
             一键包内含《星球-从买到玩.html》完整图文指引（含游戏界面图）、
             界面图/、GBK 一键烧录 bat + esptool + 16MB 合并镜像、四段固件、
