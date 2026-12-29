@@ -26,13 +26,13 @@ for name, value in {"TFT_SCLK": 12, "TFT_MOSI": 11, "TFT_RST": 8, "TFT_DC": 9, "
 for pin in (12, 11, 8, 9, 10):
     check("GPIO%d" % pin in readme, "README missing GPIO%d" % pin)
 check('AP_SSID "Planetarium"' in cfg, "Wrong AP SSID")
-# V2.0 imaging + lighting + V2.1 pixel byte order
+# V2.0 imaging + V2.1 pixel byte order + V2.2 texture/lighting
 check("flipMode  = 1" in ino, "default flip must be horizontal mirror (1)")
 check("horizontal mirror" in ino, "prism log should state horizontal mirror")
 check("flipMode = 1; prismWarp" in ino, "cal reset must restore flip=1")
 check("S.flip=1" in web.replace(" ", ""), "web default flip must be 1")
 check("水平镜像 ★" in web, "web should mark horizontal mirror as recommended")
-for token in ("limbDark", "specAmp", "powf(dot, 0.95f)", "atmoAmt", "0.08f + (float)l",
+for token in ("limbDark", "specAmp", "powf(dot, 0.82f)", "atmoAmt", "0.06f + (float)l",
               "TEX_LEVELS - 1", "prismWarp", "prismShift", "xLut", "yLut"):
     check(token in ino, "Missing implementation token: " + token)
 check("#define TEX_LEVELS 40" in tex, "texture brightness levels should be 40")
@@ -42,6 +42,9 @@ check("整帧水平镜像补偿" in guide and "flip=1" in guide, "guide must des
 check("__builtin_bswap16" in ino, "frameOut must byteswap RGB565 for SPI.writeBytes()")
 check("字节序错位" in guide and "frameOut()" in guide, "guide must document V2.1 byte-order root cause")
 check("pixel format: fb little-endian" in ino, "serial log must state pixel format")
+check("TEX_NPC" in tex and "TEX_PALETTE[256]" in tex, "v3 texture must be 64 colors x 4 planets")
+check("4 * TEX_NPC" in ino, "shadeLut must cover the full 256-color palette")
+check("0.82f" in ino and "0.78f" in ino, "v3 lighting constants required")
 check(bat.startswith(b"@echo off") and b"\r\n" in bat and b"chcp 936" in bat and b"%~dp0" in bat,
       "bat must be GBK + CRLF + chcp 936 + %~dp0")
 try:

@@ -124,7 +124,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
     透过棱镜看到的字是正的、名字在星球下方。若字上下颠倒或跑到球上方，说明棱镜装法不同，
     在上方「分棱镜成像」里换一种即可。<br>
     V2.1 修复帧缓冲字节序后<b>直接看 LCD 也是正常配色</b>（此前彩虹油膜色是固件字节错位，不是棱镜色散）；
-    纹理与光照按<b>真实星球配色</b>：低频大色块、窄色相、不过曝；
+    V2.2 纹理重做为<b>多色相 64 色调色板 + 真实卫星观感</b>：深蓝海洋、绿棕大陆、白色旋涡云带、
+    火星锈红暗区、土星高频条带、月球月海环形山；大气边改成连续柔和衰减，不再有球缘锐利亮线。
     球面有<b>临边昏暗与太阳反光</b>，看起来是从太空看下去的一颗立体球。<br>
     斜着看棱镜会把球体<b>压扁</b>、且像会偏下：用「垂直拉伸」「画面上下」两个滑杆实时校准，
     直到球变正圆、名字落在球下方中央；「恢复默认校准」可一键还原。<br>
@@ -169,58 +170,70 @@ function vn(u,v,gw,gh,s){var x=u*gw,y=v*gh,x0=Math.floor(x),y0=Math.floor(y),
 function fb(u,v,oc,bg,bh,s){var t=0,amp=.5,tot=0;
  for(var k=0;k<oc;k++){t+=amp*vn(u,v,bg*(1<<k),bh*(1<<k),s+k*37);tot+=amp;amp*=.5;}return t/tot;}
 var CR=[];(function(){var s=7919;function r(){s=(s*1103515245+12345)>>>0;return s/4294967296;}
- for(var i=0;i<55;i++)CR.push([r(),.06+r()*.88,.014+r()*.044,.32*(.55+r()*.45)]);
- for(var i=0;i<8;i++)CR.push([r(),.06+r()*.88,.058+r()*.052,.38*(.55+r()*.45)]);})();
-// v2 纹理：低频大色块 / 窄色相 / 通道上限 205 不过曝（与 gen_textures.py 同算法）
-var CAP=205,CLD=[158,182,196],ICE=[168,190,202],MICE=[186,164,148],STORM=[216,198,164];
-function cp3(r,g,b){return [Math.max(0,Math.min(CAP,r*.95)),Math.max(0,Math.min(CAP,g*.95)),Math.max(0,Math.min(CAP,b*.95))];}
+ for(var i=0;i<64;i++)CR.push([r(),.06+r()*.88,.012+r()*.043,.38*(.55+r()*.45)]);
+ for(var i=0;i<10;i++)CR.push([r(),.06+r()*.88,.055+r()*.050,.44*(.55+r()*.45)]);})();
+// v3 纹理：多色相真实卫星观感（与 gen_textures.py 同算法）
+var CAP=240,CLD=[232,238,242],ICE=[224,234,240],MICE=[226,216,206],STORM=[240,228,198];
+function cp3(r,g,b){return [Math.max(0,Math.min(CAP,r)),Math.max(0,Math.min(CAP,g)),Math.max(0,Math.min(CAP,b))];}
+function cl1(v){return Math.max(0,Math.min(1,v));}
 function buildTex(p){
  var a=new Uint8Array(TEX_W*TEX_H*3);
  for(var y=0;y<TEX_H;y++)for(var x=0;x<TEX_W;x++){
   var u=x/TEX_W,v=(y+.5)/TEX_H,lat=90-v*180,r,g,b,c;
-  var h=fb(u,v,3,3,2,11)+.06*fb(u,v,2,6,4,91);
-  var ice=Math.max(0,Math.min(1,(Math.abs(lat)-70)/14));
+  var ice=cl1((Math.abs(lat)-68)/16);
   if(p===0){
-   if(h+.05*ice>.505){var t=Math.max(0,Math.min(1,(h-.48)*3));r=56+56*t;g=96+50*t;b=68+32*t;
-    if(Math.abs(lat)>52){r=r*.82+18;g=g*.82+18;b=b*.82+18;}}
-   else{var d=Math.max(0,Math.min(1,(.505-h)*4));r=16+16*(1-d);g=54+54*(1-d);b=118+74*(1-d);}
-   var cw=Math.max(0,Math.min(1,(fb(u,v,3,5,3,301)-.60)*4))*(.55+.45*Math.pow(Math.cos(lat*Math.PI/90),2));
+   var cont=fb(u,v,4,3,2,11)+.14*fb(u,v,3,7,5,91),
+    land=cl1((cont-.478)*9),d=cl1((.505-cont)*3.4),
+    oc=(fb(u,v,4,10,6,131)-.5)*.22,
+    or=(6+28*(1-d))*(1+oc),og=(30+78*(1-d))*(1+oc),ob=(80+106*(1-d))*(1+oc),
+    dry=cl1((fb(u,v,3,5,4,211)-.43)*2.6+cl1((Math.abs(lat)-16)/48)*.55),
+    lr=52*(1-dry)+190*dry,lg=104*(1-dry)+126*dry,lb=62*(1-dry)+80*dry,
+    ridge=cl1((fb(u,v,4,9,7,307)-.56)*3.2);
+   lr*=1+ridge*.30;lg*=1+ridge*.30;lb*=1+ridge*.30;
+   r=or*(1-land)+lr*land;g=og*(1-land)+lg*land;b=ob*(1-land)+lb*land;
+   var cloud=(fb(u,v,4,6,11,401)+.30*fb(u,v,3,12,20,433))/1.30,
+    band=.06*Math.sin(lat*Math.PI/19+2.2*fb(u,v,2,4,3,461)),
+    cw=cl1((cloud+band-.525)*5.0);
+   cw*=(.68+.32*Math.pow(Math.cos(lat*Math.PI/180),2));
    r=r*(1-cw)+CLD[0]*cw;g=g*(1-cw)+CLD[1]*cw;b=b*(1-cw)+CLD[2]*cw;
    r=r*(1-ice)+ICE[0]*ice;g=g*(1-ice)+ICE[1]*ice;b=b*(1-ice)+ICE[2]*ice;
   }else if(p===1){
-   var h2v=fb(u,v,2,7,4,133),dk=Math.max(0,Math.min(1,(.50-h2v)*3.0))*.44;
-   r=(138+56*h)*(1-dk);g=(66+40*h)*(1-dk);b=(42+26*h)*(1-dk);
+   var h=fb(u,v,4,4,2,57),h2v=fb(u,v,3,7,4,133),
+    dk=cl1((.50-h2v)*3.2)*.52;
+   r=(146+76*h)*(1-dk);g=(68+56*h)*(1-dk);b=(40+36*h)*(1-dk);
    var cl=Math.max(Math.cos((.5-v)*Math.PI),.18),cr=0,rm=0;
-   for(var i=0;i<16;i++){var q=[((i*37)%101)/101,.06+((i*53)%89)/89*.88,.020+((i*17)%40)/1000,.22];
+   for(var i=0;i<22;i++){var q=[((i*37)%101)/101,.06+((i*53)%89)/89*.88,.016+((i*17)%40)/1000,.28];
     var du=Math.min(Math.abs(u-q[0]),1-Math.abs(u-q[0]))*cl,dv=v-q[1],
      dd=Math.sqrt(du*du+dv*dv)/q[2];if(dd>1.35)continue;
     if(dd<.72)cr-=q[3]*(1-dd/.72)*.85;if(dd>=.72&&dd<1.12)rm+=q[3]*(1-Math.abs(dd-.92)/.2)*.9;
     if(dd<.16)cr+=q[3]*.35;}
-   r+=cr*150+rm*62;g+=cr*150+rm*62;b+=cr*150+rm*62;
-   var ic=Math.max(0,Math.min(1,(Math.abs(lat)-78)/8))*(.7+.3*h);
+   r+=cr*175+rm*82;g+=cr*175+rm*82;b+=cr*175+rm*82;
+   var ic=cl1((Math.abs(lat)-76)/10)*(.75+.25*h);
    r=r*(1-ic)+MICE[0]*ic;g=g*(1-ic)+MICE[1]*ic;b=b*(1-ic)+MICE[2]*ic;
   }else if(p===2){
-   var wob=(fb(u,v,3,4,2,401)-.5)*.035,
-    ss=Math.sin((v+wob)*Math.PI*9)+.45*Math.sin((v+wob)*Math.PI*17+.8)
-     +(fb(u,v,2,6,2,503)-.5)*.30,t=Math.max(0,Math.min(1,.5+ss*.30));
-   if(t<.32){r=132+34*t;g=108+30*t;b=74+22*t;}
-   else if(t<.58){r=172+36*t;g=148+34*t;b=108+28*t;}
-   else{r=204+24*t;g=184+22*t;b=144+26*t;}
-   var du2=Math.min(Math.abs(u-.31),1-Math.abs(u-.31)),d2=Math.sqrt(Math.pow(du2/.06,2)+Math.pow((v-.40)/.034,2));
-   if(d2<1){var wq=Math.pow(1-d2,1.3);r=r*(1-wq)+STORM[0]*wq;g=g*(1-wq)+STORM[1]*wq;b=b*(1-wq)+STORM[2]*wq;}
-   var pole=Math.max(0,Math.min(1,(Math.abs(lat)-74)/16))*.30;
+   var wob=(fb(u,v,3,4,2,401)-.5)*.024,
+    ss=Math.sin((v+wob)*Math.PI*13)+.50*Math.sin((v+wob)*Math.PI*27+.8)
+     +.25*Math.sin((v+wob)*Math.PI*47+1.7)+(fb(u,v,3,6,3,503)-.5)*.42,
+    t=cl1(.5+ss*.27);
+   if(t<.34){r=116+40*t;g=92+34*t;b=60+26*t;}
+   else if(t<.60){r=166+44*t;g=142+40*t;b=100+32*t;}
+   else{r=212+34*t;g=194+30*t;b=148+34*t;}
+   var du2=Math.min(Math.abs(u-.31),1-Math.abs(u-.31)),
+    d2=Math.sqrt(Math.pow(du2/.055,2)+Math.pow((v-.40)/.030,2));
+   if(d2<1){var wq=Math.pow(1-d2,1.2);r=r*(1-wq)+STORM[0]*wq;g=g*(1-wq)+STORM[1]*wq;b=b*(1-wq)+STORM[2]*wq;}
+   var pole=cl1((Math.abs(lat)-74)/16)*.34;
    r*=1-pole*.30;g*=1-pole*.30;b*=1-pole*.30;
   }else{
-   var hh=fb(u,v,3,4,2,71),base=112+76*hh,
-    mare=Math.max(0,Math.min(1,(.44-fb(u,v,2,3,2,211))*2.6));base*=1-.26*mare;
+   var hh=fb(u,v,4,4,2,71),base=92+116*hh,
+    mare=cl1((.46-fb(u,v,3,3,2,211))*3.0);base*=1-.36*mare;
    var cl2=Math.max(Math.cos((.5-v)*Math.PI),.18),cr2=0,rm2=0;
    for(var j=0;j<CR.length;j++){var q2=CR[j],du3=Math.min(Math.abs(u-q2[0]),1-Math.abs(u-q2[0]))*cl2,
     dv3=v-q2[1],dd3=Math.sqrt(du3*du3+dv3*dv3)/q2[2];if(dd3>1.35)continue;
     if(dd3<.72)cr2-=q2[3]*(1-dd3/.72)*.85;
     if(dd3>=.72&&dd3<1.12)rm2+=q2[3]*(1-Math.abs(dd3-.92)/.2)*.9;
     if(dd3<.16)cr2+=q2[3]*.35;}
-   var gg=Math.max(0,Math.min(255,base+cr2*130+rm2*75));
-   r=gg*.95;g=gg*.97;b=gg;
+   var gg=Math.max(0,Math.min(255,base+cr2*165+rm2*100));
+   r=gg*.94;g=gg*.97;b=gg;
   }
   c=cp3(r,g,b);
   var o=(y*TEX_W+x)*3;a[o]=c[0];a[o+1]=c[1];a[o+2]=c[2];
@@ -273,29 +286,29 @@ var cache=null,cacheKey='';
 function buildCache(){
  var R=STEPS[S.zoom],tilt=[-.30,-.26,-.44,-.12][S.planet],
   ct=Math.cos(tilt),st=Math.sin(tilt),
-  specA=[.52,.11,.16,.04][S.planet],atmoA=[8,5,6,2][S.planet]/8,
+  specA=[.24,.08,.10,.03][S.planet],atmoA=[8,5,6,2][S.planet]/8,
   uM=new Uint8Array(W*H),vM=new Uint8Array(W*H),lvM=new Uint8Array(W*H),
   eM=new Uint8Array(W*H),hM=new Uint8Array(W*H),bgB=new Uint8Array(W*H);
  for(var y=0;y<H;y++)for(var x=0;x<W;x++){
   var i=y*W+x,nx=(x-CX)/R,ny=(y-CY)/R,r2=nx*nx+ny*ny,
-   dp=nx*(-.46)+ny*(-.34);
+   dp=nx*(-.38)+ny*(-.30);
   var dd=Math.sqrt((x-CX)*(x-CX)+(y-CY)*(y-CY))/170;
   bgB[i]=Math.floor(3+6*(1-Math.min(1,dd)));
   if(r2>=1){lvM[i]=255;
-   var rq=Math.sqrt(r2),fall=1-(rq-1)/.17,
+   var rq=Math.sqrt(r2),fall=1-(rq-1)/.11,
     side=.30+.70*Math.max(0,Math.min(1,.5+dp/rq/.8));
-   hM[i]=(rq<1.17&&fall>0)?Math.floor(fall*fall*side*7*atmoA):0;
+   hM[i]=fall>0?Math.floor(fall*fall*side*4*atmoA):0;
    continue;}
   var nz=Math.sqrt(1-r2),ay=ny*ct+nz*st,az=-ny*st+nz*ct,
    lat=Math.asin(Math.max(-1,Math.min(1,ay))),
    v=Math.max(0,Math.min(TEX_H-1,Math.floor((.5-lat/Math.PI)*TEX_H))),
    lon=Math.atan2(nx,az),
-   dot=dp+nz*.82,lit=dot>0?Math.pow(dot,.95):0,
-   limbDark=.68+.32*nz,spc=Math.pow(Math.max(0,Math.min(1,dot)),26)*specA;
+   dot=dp+nz*.87,lit=dot>0?Math.pow(dot,.82):0,
+   limbDark=.78+.22*nz,spc=Math.pow(Math.max(0,Math.min(1,dot)),26)*specA;
   uM[i]=(Math.floor((lon/(2*Math.PI)+.5)*TEX_W))&(TEX_W-1);
   vM[i]=v;
   lvM[i]=Math.floor(Math.max(0,Math.min(1,lit*limbDark+spc))*(40-1));
-  var limb=r2>.80?Math.min(9,Math.floor((r2-.80)/.20*9)+1):0;
+  var limb=r2>.72?4*Math.pow((r2-.72)/.28,2):0;
   eM[i]=Math.floor(limb*(.25+.75*lit)*atmoA);
  }
  cache={uM:uM,vM:vM,lvM:lvM,eM:eM,hM:hM,bgB:bgB,R:R};
@@ -325,12 +338,8 @@ function draw(ms){
    if(hh){var th=P[S.planet].tint;rr=rr*(1-hh)+th[0]*hh;gg=gg*(1-hh)+th[1]*hh;bb=bb*(1-hh)+th[2]*hh;}
   }else{
    var uu=(uM[i]+uOff)&(TEX_W-1),to=(vM[i]*TEX_W+uu)*3,
-   f=.08+lv/(40-1)*1.05,
+   f=.06+lv/(40-1)*1.30,
    tr=tex[to]*f,tg=tex[to+1]*f,tb=tex[to+2]*f;
-   if(S.planet===0&&lv===0&&to/3>=0){ // 与固件用同一个调色板索引近似：亮色陆地才点灯
-    var hq=((uu*374761393+vM[i]*668265263)|0);hq=((hq^(hq>>>13))*1274126177)|0;
-    if((hq&255)<7&&tex[to]>110){tr=164;tg=66;bb=48;}
-   }
    var e=eM[i]/16;
    if(e){var tc=P[S.planet].tint;tr=tr*(1-e)+tc[0]*e;tg=tg*(1-e)+tc[1]*e;tb=tb*(1-e)+tc[2]*e;}
    rr=tr;gg=tg;bb=tb;

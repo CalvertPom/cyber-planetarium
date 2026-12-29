@@ -62,7 +62,7 @@ def overview():
     d.text((58, 88), "PRISM STAR CHART  /  3D PLANET OBSERVER  /  PURE BLACK = TRANSPARENT", font=F(18), fill=DIM)
     d.line([(56, 128), (W - 56, 128)], fill=LINE, width=2)
     cards = [
-        ("screen-earth.png", "地球 EARTH", "陆海云层 · 夜面城市灯光"),
+        ("screen-earth.png", "地球 EARTH", "深蓝海洋 · 绿棕大陆 · 白色云带"),
         ("screen-mars.png", "火星 MARS", "锈红地表 · 柔和晨昏线"),
         ("screen-saturn.png", "土星 SATURN", "条带云顶 · 前后遮挡环系"),
         ("screen-moon.png", "月球 MOON", "月海暗斑 · 密集环形山"),
@@ -80,7 +80,7 @@ def overview():
     d.line([(56, y), (W - 56, y)], fill=LINE, width=1)
     d.text((56, y + 18), "纯黑背景透过分棱镜即透明：画面只有立体自转的星球与下方的名字；手机切目标、放大缩小、切换成像翻转",
            font=F(21), fill=CYAN)
-    d.text((56, y + 58), "V2.1 修复帧缓冲字节序，颜色与既有项目一致；强朗伯明暗 / 临边昏暗 / 镜面太阳反光 / 迎光侧大气辉光",
+    d.text((56, y + 58), "V2.2 真实卫星纹理：多色相 64 色调色板 / 陆海云层高频细节 / 柔和大气边 / 强朗伯明暗与太阳反光",
            font=F(18), fill=DIM)
     # 分棱镜成像对照
     y2 = y + 120

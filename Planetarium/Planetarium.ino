@@ -9,8 +9,8 @@
  * 这样透过棱镜看到的字是正的、名字在星球下方。手机 canvas 显示的是「棱镜成像后」的画面。
  *
  * 3D 观察：逐像素球面法线 + 等距圆柱投影纹理采样 + 强朗伯明暗 + 临边昏暗 + 镜面太阳反光的
- * 立体光照 + 迎光侧大气辉光/球外光晕，夜面近黑（地球有稀疏城市灯光）；
- * 纹理用低频大色块、窄色相、不过曝的配色；帧缓冲内是标准小端 RGB565，
+ * 立体光照 + 迎光侧大气辉光/球外光晕，夜面近黑；
+ * 纹理 v3：多色相 k-means 调色板 + 真实卫星观感的陆海云层高频细节；帧缓冲内是标准小端 RGB565，
  * 推屏前在 frameOut() 统一转大端（少这一步会整帧字节错位、明暗渐变变彩虹色相环）；
  * 自然状态持续自转（各星球自转速度/轴倾角不同）；土星有前后遮挡的环系与卡西尼缝。
  * 因为光源固定在观察坐标系、自转只是经度平移，球面映射/光照/大气可全部预缓存：
@@ -49,7 +49,7 @@ static uint8_t*  uMap = nullptr;        // 球面经度索引（PSRAM）
 static uint8_t*  vMap = nullptr;        // 球面纬度索引（PSRAM）
 static uint8_t*  lvMap = nullptr;       // 朗伯亮度级（PSRAM）
 static uint8_t*  edgeMap = nullptr;     // 边缘大气强度 0..15（PSRAM）
-static uint16_t  shadeLut[128][TEX_LEVELS];   // 调色板 x 亮度级预烘焙
+static uint16_t  shadeLut[4 * TEX_NPC][TEX_LEVELS];  // 调色板 x 亮度级预烘焙
 
 struct RingPx { uint16_t off; uint16_t color; uint8_t nearSide; };
 #define MAX_RING 12000
@@ -73,10 +73,10 @@ struct PlanetInfo {
 };
 //        英文名   中文   分类          直径       自转      距离      spin  tilt  spec  atmo   大气 环
 static const PlanetInfo PLANETS[4] = {
-  {"EARTH",  "地球", "TERRESTRIAL", "12742 KM", "23.93 H", "1.000 AU", 0.235f, -0.30f, 0.52f, 0x4BDF, 8, false},
-  {"MARS",   "火星", "TERRESTRIAL",  "6779 KM", "24.62 H", "1.524 AU", 0.225f, -0.26f, 0.11f, 0xED4F, 5, false},
-  {"SATURN", "土星", "GAS GIANT",  "116460 KM", "10.66 H", "9.583 AU", 0.330f, -0.44f, 0.16f, 0xF7B0, 6, true },
-  {"MOON",   "月球", "SATELLITE",   "3474 KM", "655.7 H", "0.0026 AU",0.130f, -0.12f, 0.04f, 0x94B5, 2, false},
+  {"EARTH",  "地球", "TERRESTRIAL", "12742 KM", "23.93 H", "1.000 AU", 0.235f, -0.30f, 0.24f, 0x4BDF, 8, false},
+  {"MARS",   "火星", "TERRESTRIAL",  "6779 KM", "24.62 H", "1.524 AU", 0.225f, -0.26f, 0.08f, 0xED4F, 5, false},
+  {"SATURN", "土星", "GAS GIANT",  "116460 KM", "10.66 H", "9.583 AU", 0.330f, -0.44f, 0.10f, 0xF7B0, 6, true },
+  {"MOON",   "月球", "SATELLITE",   "3474 KM", "655.7 H", "0.0026 AU",0.130f, -0.12f, 0.03f, 0x94B5, 2, false},
 };
 
 static const int ZOOM_STEPS[] = {42, 52, 62, 72, 82, 92, 100};
@@ -193,12 +193,13 @@ static void cnText(uint16_t* b, int x, int y, const char* s, uint16_t c, int sc 
 
 // ---------------- 亮度查找表 ----------------
 static void buildShadeLut() {
-  for (int i = 0; i < 128; i++) {
+  for (int i = 0; i < 4 * TEX_NPC; i++) {
     uint16_t c = TEX_PALETTE[i];
     uint8_t R = (c >> 11) & 31, G = (c >> 5) & 63, B = c & 31;
     for (int l = 0; l < TEX_LEVELS; l++) {
-      // 夜面接近全黑（棱镜里即透明），迎光面按朗伯亮度拉开层次；上限严格不过曝
-      float f = 0.08f + (float)l / (TEX_LEVELS - 1) * 1.05f;
+      // 夜面接近全黑（棱镜里即透明），迎光面按朗伯亮度拉开层次；
+      // v3 上限抬到 1.36，亮部到纹理原色甚至略亮，云/陆地/海洋才分得开；min() 限制通道饱和
+      float f = 0.06f + (float)l / (TEX_LEVELS - 1) * 1.30f;
       int r = min(31, (int)(R * f)), g = min(63, (int)(G * f)), bl = min(31, (int)(B * f));
       shadeLut[i][l] = (r << 11) | (g << 5) | bl;
     }
@@ -306,7 +307,7 @@ static void rebuildSphere() {
   int R = ZOOM_STEPS[zoomIdx];
   float invR = 1.0f / R;
   float ct = cosf(PLANETS[curPlanet].tilt), st = sinf(PLANETS[curPlanet].tilt);
-  const float LX = -0.46f, LY = -0.34f, LZ = 0.82f;   // 光源：左上前方（观察坐标系）
+  const float LX = -0.38f, LY = -0.30f, LZ = 0.87f;   // 光源：左上前方（观察坐标系）
   const float specAmp = PLANETS[curPlanet].spec;
   const uint8_t atmoAmt = PLANETS[curPlanet].atmoAmt;
   for (int y = 0; y < TFT_H; y++) {
@@ -320,10 +321,11 @@ static void rebuildSphere() {
         lvMap[i] = LV_OUT;
         // 球外大气光晕：只在迎光侧明显，向外二次衰减（黑底上的一圈薄辉光）
         float rr = sqrtf(r2);
-        float fall = 1.0f - (rr - 1.0f) / 0.17f;
+        // v3：球外光晕峰值只有 4，且与球内临边大气在 r2=1 处连续、向外平滑衰减，
+        // 不再出现贴着球缘那一圈锐利亮线（像屏幕坏线的描边）
+        float fall = 1.0f - (rr - 1.0f) / 0.11f;
         float side = 0.30f + 0.70f * constrain(0.5f + d / rr / 0.8f, 0.0f, 1.0f);
-        edgeMap[i] = (rr < 1.17f && fall > 0)
-                       ? (uint8_t)(fall * fall * side * 7.0f * atmoAmt / 8.0f) : 0;
+        edgeMap[i] = (fall > 0) ? (uint8_t)(fall * fall * side * 4.0f * atmoAmt / 8.0f) : 0;
         continue;
       }
       float nz = sqrtf(1.0f - r2);
@@ -339,12 +341,12 @@ static void rebuildSphere() {
       float dot = d + nz * LZ;
       // 强朗伯（指数 >1 压暗中间调）+ 临边昏暗（球心亮、边缘暗）+ 镜面太阳反光，
       // 三者合起来才是「从太空看下去的一颗球」，而不是一张平面圆盘贴图
-      float lit = dot > 0 ? powf(dot, 0.95f) : 0.0f;
-      float limbDark = 0.68f + 0.32f * nz;
+      float lit = dot > 0 ? powf(dot, 0.82f) : 0.0f;
+      float limbDark = 0.78f + 0.22f * nz;
       float spec = powf(constrain(dot, 0.0f, 1.0f), 26.0f) * specAmp;
       lvMap[i] = (uint8_t)(constrain(lit * limbDark + spec, 0.0f, 1.0f) * (TEX_LEVELS - 1));
       // 临边大气：迎光侧强、夜面弱（真实太空照片的蓝色/锈色薄边）
-      float limb = r2 > 0.80f ? (float)min(9, (int)((r2 - 0.80f) / 0.20f * 9) + 1) : 0.0f;
+      float limb = r2 > 0.72f ? 4.0f * powf((r2 - 0.72f) / 0.28f, 2.0f) : 0.0f;
       edgeMap[i] = (uint8_t)(limb * (0.25f + 0.75f * lit) * atmoAmt / 8.0f);
     }
   }
@@ -418,12 +420,6 @@ static void drawSphere() {
     uint8_t u = (uMap[i] + uOff) & (TEX_W - 1);
     uint8_t idx = tex[(vMap[i] << 8) | u];
     uint16_t c = shadeLut[idx][lv];
-    // 地球夜面的稀疏城市灯光：只在陆地调色板段随机点亮，模拟太空夜景
-    if (curPlanet == 0 && lv == 0 && idx >= 17) {
-      uint32_t h = (uint32_t)u * 374761393u + (uint32_t)vMap[i] * 668265263u;
-      h ^= h >> 13; h *= 1274126177u;
-      if ((h & 0xFF) < 7) c = 0xA406;
-    }
     fb[i] = e ? blend565(c, atmo, e) : c;
   }
   // 近侧环（盖在球前）
@@ -608,7 +604,7 @@ void setup() {
   }
   Serial.printf("prism imaging: flip=%d (1 = horizontal mirror), warp=%d%%, shift=%d\n",
                 (int)flipMode, (int)prismWarp, (int)prismShift);
-  Serial.printf("sphere: lambert 0.95 + limb darkening + specular %.2f, tex cap 205 (no overexposure)\n",
+  Serial.printf("sphere: lambert 0.82 + soft limb + specular %.2f, v3 multi-hue texture\n",
                 (double)PLANETS[curPlanet].spec);
   Serial.println("pixel format: fb little-endian RGB565 -> frameOut() bswap16 -> SPI.writeBytes()");
   Serial.printf("framebuffer in %s, free heap %u, free psram %u\n", inInternal ? "IRAM" : "PSRAM",

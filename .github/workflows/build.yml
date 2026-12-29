@@ -46,9 +46,14 @@ jobs:
           ls -la planetarium-firmware.zip
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0
-          name: 星球 Planetarium V2.1
+          tag_name: v2.2.0
+          name: 星球 Planetarium V2.2 · 真实卫星观感
           body: |
+            V2.2 重做画面：球缘一圈锐利亮边（大气峰值过高 + 城市灯光弧点）改成连续柔和衰减；
+            洲海不分的根因是按亮度排序的一维 32 色调色板，现改为每星球 64 色 RGB 空间
+            k-means 多色相聚类，加陆海云层高频细节、通道上限 240、更亮的朗伯光照。
+            地球深蓝海洋 / 绿棕大陆 / 白色旋涡云带，火星锈红暗区、土星高频条带、月球月海环形山清晰可辨。
+
             V2.1 修复实拍反馈的颜色问题：彩虹油膜色不是分棱镜色散，而是帧缓冲字节序错位
             （标准小端 RGB565 + writePixels bigEndian=true 的不交换分支，其他项目用 BSWAP16 存大端）。
             frameOut() 现统一 __builtin_bswap16，直接看 LCD 也是正常的蓝色地球。

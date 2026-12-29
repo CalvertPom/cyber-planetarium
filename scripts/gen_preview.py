@@ -3,7 +3,7 @@
 星球 · 分棱镜观测台 —— 屏幕画面模拟器
 与 Planetarium.ino 完全同构地重算球面映射/强朗伯+临边昏暗+镜面反光光照/迎光侧大气光晕/
 土星环/星球名字，输出 240x240 的「棱镜成像后所见画面」与「LCD 原始输出(水平镜像)」。
-v2：低频大色块、窄色相、不过曝真实配色；一次反射式棱镜 = 水平镜像（flip=1）。
+v3：多色相 k-means 调色板 + 陆海云层高频细节；一次反射式棱镜 = 水平镜像（flip=1）。
 默认纯黑背景（分棱镜里即透明），星图 HUD 仅按需开启。
 """
 import math
@@ -16,10 +16,10 @@ W = H = 240
 CX, CY = 120, 106
 STEPS = [42, 52, 62, 72, 82, 92, 100]
 PLANETS = [
-    dict(en="EARTH", cn="地球", cls="TERRESTRIAL", tilt=-.30, atmo=0x4BDF, spec=.52, atmoA=8, ring=False),
-    dict(en="MARS", cn="火星", cls="TERRESTRIAL", tilt=-.26, atmo=0xED4F, spec=.11, atmoA=5, ring=False),
-    dict(en="SATURN", cn="土星", cls="GAS GIANT", tilt=-.44, atmo=0xF7B0, spec=.16, atmoA=6, ring=True),
-    dict(en="MOON", cn="月球", cls="SATELLITE", tilt=-.12, atmo=0x94B5, spec=.04, atmoA=2, ring=False),
+    dict(en="EARTH", cn="地球", cls="TERRESTRIAL", tilt=-.30, atmo=0x4BDF, spec=.24, atmoA=8, ring=False),
+    dict(en="MARS", cn="火星", cls="TERRESTRIAL", tilt=-.26, atmo=0xED4F, spec=.08, atmoA=5, ring=False),
+    dict(en="SATURN", cn="土星", cls="GAS GIANT", tilt=-.44, atmo=0xF7B0, spec=.10, atmoA=6, ring=True),
+    dict(en="MOON", cn="月球", cls="SATELLITE", tilt=-.12, atmo=0x94B5, spec=.03, atmoA=2, ring=False),
 ]
 LEVELS = 40
 OUT = os.path.join(ROOT, "assets")
@@ -37,7 +37,7 @@ def load_tex():
 
 
 PAL, TEX = load_tex()
-assert len(PAL) == 128 and all(len(t) == 32768 for t in TEX)
+assert len(PAL) == 256 and all(len(t) == 32768 for t in TEX)
 
 
 def unpack(c):
@@ -51,9 +51,9 @@ def pack(r, g, b):
 SHADE = []
 for c in PAL:
     R, G, B = unpack(c)
-    SHADE.append([pack(int(R * (.08 + l / (LEVELS - 1) * 1.05)),
-                       int(G * (.08 + l / (LEVELS - 1) * 1.05)),
-                       int(B * (.08 + l / (LEVELS - 1) * 1.05))) for l in range(LEVELS)])
+    SHADE.append([pack(int(R * (.06 + l / (LEVELS - 1) * 1.30)),
+                       int(G * (.06 + l / (LEVELS - 1) * 1.30)),
+                       int(B * (.06 + l / (LEVELS - 1) * 1.30))) for l in range(LEVELS)])
 
 
 def rgb565_to_888(c):
@@ -250,7 +250,7 @@ def render(pi=0, zi=3, rotdeg=0, ms=1200, hud=False, autoSpin=True, notice=""):
     tex = TEX[pi]
     uOff = int(rotdeg / 360 * 256) & 255
     uM, vM, lM, eM, hM = {}, {}, {}, {}, {}
-    LX, LY, LZ = -.46, -.34, .82
+    LX, LY, LZ = -.38, -.30, .87
     specA, atmoA = P["spec"], P["atmoA"] / 8.0
     for y in range(H):
         ny = (y - CY) / R
@@ -259,20 +259,20 @@ def render(pi=0, zi=3, rotdeg=0, ms=1200, hud=False, autoSpin=True, notice=""):
             i = y * W + x
             dp = nx * LX + ny * LY
             if r2 >= 1:
-                rr = math.sqrt(r2); fall = 1 - (rr - 1) / .17
+                rr = math.sqrt(r2); fall = 1 - (rr - 1) / .11
                 side = .30 + .70 * max(0, min(1, .5 + dp / rr / .8))
-                if rr < 1.17 and fall > 0: hM[i] = int(fall * fall * side * 7 * atmoA)
+                if fall > 0: hM[i] = int(fall * fall * side * 4 * atmoA)
                 continue
             nz = math.sqrt(1 - r2)
             ay = ny * ct + nz * st; az = -ny * st + nz * ct
             v = max(0, min(127, int((.5 - math.asin(max(-1, min(1, ay))) / math.pi) * 128)))
             u = int((math.atan2(nx, az) / (2 * math.pi) + .5) * 256) & 255
             dot = dp + nz * LZ
-            lit = dot ** .95 if dot > 0 else 0
-            limbDark = .68 + .32 * nz
+            lit = dot ** .82 if dot > 0 else 0
+            limbDark = .78 + .22 * nz
             spc = max(0, min(1, dot)) ** 26 * specA
             lv = int(max(0, min(1, lit * limbDark + spc)) * (LEVELS - 1))
-            limb = min(9, int((r2 - .80) / .20 * 9) + 1) if r2 > .80 else 0
+            limb = 4 * ((r2 - .72) / .28) ** 2 if r2 > .72 else 0
             uM[i], vM[i], lM[i], eM[i] = u, v, lv, int(limb * (.25 + .75 * lit) * atmoA)
     # 土星环
     ring = []
@@ -299,10 +299,6 @@ def render(pi=0, zi=3, rotdeg=0, ms=1200, hud=False, autoSpin=True, notice=""):
         uu = (u + uOff) & 255
         idx = tex[(vM[i] << 8) | uu]
         c = SHADE[idx][lM[i]]
-        if pi == 0 and lM[i] == 0 and idx >= 17:
-            hq = (uu * 374761393 + vM[i] * 668265263) & 0xFFFFFFFF
-            hq = ((hq ^ (hq >> 13)) * 1274126177) & 0xFFFFFFFF
-            if (hq & 255) < 7: c = 0xA406
         e = eM[i]
         f.b[i] = blend(c, atmo, e) if e else c
     for off, c, near in ring:
